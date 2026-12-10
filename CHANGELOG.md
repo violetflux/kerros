@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.4.1
+
+- Remove the default-instance `bindStore(defaultStore)` overloads so every bound Store Hook continues to require an explicit `<Provider store={...}>` boundary
+- Keep the optional `Store<TState>` base class and prototype `this`-preservation on `ExternalStore` methods
+- Publish the runtime and ESLint plugin together as 0.4.1
+
 ## 0.4.0
 
 - Add an optional `Store<TState>` base class with read-only `state`, shallow-merged `setState()`, and lazy plain-object snapshots combining state, public getters, and public methods
