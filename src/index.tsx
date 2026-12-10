@@ -32,27 +32,25 @@ export type StoreSelector<TStore, TSelection extends object> = (
 ) => TSelection
 
 /** Hook used by consumers to select Store fields */
-export interface StoreHook<TStore> {
-  /** Type-only Store hook identity */
-  readonly [storeHookMarker]: TStore
-  (): TStore
-  <TSelection extends object>(
+export type StoreHook<TStore> = (() => TStore)
+  & (<TSelection extends object>(
     selector: StoreSelector<TStore, TSelection>,
-  ): TSelection
-}
+  ) => TSelection)
+  & {
+    /** Type-only Store hook identity */
+    readonly [storeHookMarker]: TStore
+  }
 
 /** Supported identity for imperative Provider lookup */
 export type StoreScope = string | number | symbol
 
 /** Imperative reader for the latest committed Store snapshot */
-export interface StoreGetter<TStore> {
-  /** Type-only Store getter identity */
-  readonly [storeGetterMarker]: TStore
-  /** Read the most recently mounted Store */
-  (): TStore
-  /** Read the most recently mounted Store matching one scope */
-  (scope: StoreScope): TStore
-}
+export type StoreGetter<TStore> = (() => TStore)
+  & ((scope: StoreScope) => TStore)
+  & {
+    /** Type-only Store getter identity */
+    readonly [storeGetterMarker]: TStore
+  }
 
 /** Provider created for a Store hook */
 export type StoreProvider<TProps> = FC<PropsWithChildren<TProps & {
@@ -61,10 +59,9 @@ export type StoreProvider<TProps> = FC<PropsWithChildren<TProps & {
 }>>
 
 /** Hook returning the exact external Store instance */
-interface StoreInstanceHook<TStore> {
+type StoreInstanceHook<TStore> = (() => TStore) & {
   /** Type-only Store instance hook identity */
   readonly [storeInstanceHookMarker]: TStore
-  (): TStore
 }
 
 /** Provider carrying an existing external Store instance */

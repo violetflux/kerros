@@ -6,8 +6,8 @@ export type StoreSnapshot<
   TStore,
   TState extends object = Record<never, never>,
 > = Readonly<TState> & {
-  [K in Exclude<
-    keyof TStore,
+  [K in keyof TStore as Exclude<
+    K,
     keyof ExternalStore<unknown> | keyof TState | `_${string}`
   >]: TStore[K]
 }

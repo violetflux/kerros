@@ -1,4 +1,6 @@
+import path from 'node:path'
 import { renderToString } from 'react-dom/server'
+import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import type { ExternalStore } from '../src'
 import { bindStore, Store } from '../src'
@@ -334,5 +336,81 @@ describe('Store base class', () => {
 
     const stateless = new StatelessStore()
     expect(stateless.getSnapshot().ping()).toBe('pong')
+  })
+
+  it('preserves Go-to-Definition targets and JSDoc on destructured Store members', () => {
+    const entryFile = path.resolve(__dirname, '__virtual_store_definition__.ts')
+    const entrySource = [
+      'import { bindStore, Store } from \'../src\'',
+      'interface AuthState { token?: string }',
+      'class AuthStore extends Store<AuthState> {',
+      '  /** 当前是否已登录 */',
+      '  public get isLogin() { return Boolean(this.state.token) }',
+      '  /** 校验指定角色权限 */',
+      '  public hasRole(role: string) { return role === this.state.token }',
+      '}',
+      'const [useAuth] = bindStore<AuthStore>(\'Auth\')',
+      'export function useCheck() {',
+      '  const { isLogin, hasRole } = useAuth()',
+      '  return isLogin && hasRole(\'admin\')',
+      '}',
+    ].join('\n')
+
+    const configPath = path.resolve(__dirname, '../tsconfig.json')
+    const configFile = ts.readConfigFile(configPath, ts.sys.readFile)
+    const parsed = ts.parseJsonConfigFileContent(
+      configFile.config,
+      ts.sys,
+      path.dirname(configPath),
+    )
+
+    const readFile = (fileName: string) => (
+      path.resolve(fileName) === entryFile ? entrySource : ts.sys.readFile(fileName)
+    )
+    const fileExists = (fileName: string) => (
+      path.resolve(fileName) === entryFile || ts.sys.fileExists(fileName)
+    )
+
+    const service = ts.createLanguageService({
+      fileExists,
+      getCompilationSettings: () => parsed.options,
+      getCurrentDirectory: () => path.dirname(configPath),
+      getDefaultLibFileName: options => ts.getDefaultLibFilePath(options),
+      getScriptFileNames: () => [...parsed.fileNames, entryFile],
+      getScriptSnapshot: (fileName) => {
+        const text = readFile(fileName)
+        return text === undefined ? undefined : ts.ScriptSnapshot.fromString(text)
+      },
+      getScriptVersion: () => '1',
+      readDirectory: ts.sys.readDirectory,
+      readFile,
+    })
+
+    const destructureStart = entrySource.indexOf('const { isLogin, hasRole }')
+    const isLoginOffset = entrySource.indexOf('isLogin', destructureStart) + 1
+    const hasRoleOffset = entrySource.indexOf('hasRole', destructureStart) + 1
+    const hookCallOffset = entrySource.indexOf('useAuth()', destructureStart) + 1
+
+    const hookCallDefs = service.getDefinitionAtPosition(entryFile, hookCallOffset)
+    const isLoginDefs = service.getDefinitionAtPosition(entryFile, isLoginOffset)
+    const hasRoleDefs = service.getDefinitionAtPosition(entryFile, hasRoleOffset)
+    const isLoginDoc = ts.displayPartsToString(
+      service.getQuickInfoAtPosition(entryFile, isLoginOffset)?.documentation,
+    )
+    const hasRoleDoc = ts.displayPartsToString(
+      service.getQuickInfoAtPosition(entryFile, hasRoleOffset)?.documentation,
+    )
+
+    expect(hookCallDefs).toHaveLength(1)
+    expect(hookCallDefs?.[0]?.fileName).toBe(entryFile)
+    expect(hookCallDefs?.[0]?.name).toBe('useAuth')
+
+    expect(isLoginDefs?.[0]?.fileName).toBe(entryFile)
+    expect(isLoginDefs?.[0]?.name).toBe('isLogin')
+    expect(isLoginDoc).toBe('当前是否已登录')
+
+    expect(hasRoleDefs?.[0]?.fileName).toBe(entryFile)
+    expect(hasRoleDefs?.[0]?.name).toBe('hasRole')
+    expect(hasRoleDoc).toBe('校验指定角色权限')
   })
 })
