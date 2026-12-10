@@ -84,22 +84,22 @@ describe('lightweight rules', () => {
     expect(messages).toEqual([])
   })
 
-  it('supports default-instance bindStore bindings and enforces matching names', () => {
+  it('supports Store class bindings with bindStore and enforces matching names', () => {
     const valid = lint(`
       import { bindStore, Store } from '@violetflux/kerros'
       class AuthStore extends Store<{ token?: string }> {
         constructor() { super({}) }
       }
-      const authStore = new AuthStore()
-      const [useAuth, AuthProvider, useAuthInstance] = bindStore(authStore)
-      const [useNamed, NamedProvider] = bindStore('Named', authStore)
+      const [useAuth, AuthProvider, useAuthInstance] = bindStore<AuthStore>('Auth')
     `)
     expect(valid).toEqual([])
 
     const invalid = lint(`
-      import { bindStore } from '@violetflux/kerros'
-      declare const authStore: { getSnapshot: () => { ok: boolean }, subscribe: (cb: () => void) => () => void }
-      const [useAuth, WrongProvider] = bindStore(authStore)
+      import { bindStore, Store } from '@violetflux/kerros'
+      class AuthStore extends Store<{ token?: string }> {
+        constructor() { super({}) }
+      }
+      const [useAuth, WrongProvider] = bindStore<AuthStore>('Auth')
     `)
     expect(invalid).toEqual(expect.arrayContaining([
       expect.objectContaining({ ruleId: 'kerros/binding-naming', messageId: 'providerName' }),

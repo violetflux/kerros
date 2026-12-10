@@ -228,12 +228,12 @@ class AuthStore extends Store<AuthState> {
 }
 
 export const authStore = new AuthStore()
-export const [useAuth, AuthProvider] = bindStore(authStore)
+export const [useAuth, AuthProvider] = bindStore<AuthStore>('Auth')
 ```
 
 - `this.state` exposes the read-only state object; `this.setState(patch)` shallow-merges updates and skips notifying listeners when no field changed
 - `getSnapshot()` lazily caches a plain-object snapshot combining `state`, evaluated public getters, and public methods (skipping `_`-prefixed private helpers), preserving fine-grained property tracking in `useAuth()`
-- Passing a default instance directly to `bindStore(authStore)` sets it as the Context default value, so SPAs do not need to mount `<AuthProvider>` at the root, while tests and SSR can still mount `<AuthProvider store={scopedStore}>` to isolate a subtree
+- Like any bound external Store, mount `<AuthProvider store={authStore}>` explicitly at the shared React ancestor boundary
 
 **Extending `Store` is completely optional.** When integrating an existing third-party SDK or custom engine, implement the structural `ExternalStore<TSnapshot>` interface (`getSnapshot` and `subscribe`) directly without inheriting `Store`, as shown in the `Timer` example below.
 
@@ -355,29 +355,12 @@ function bindStore<
   TStore extends ExternalStore<TSnapshot>,
   TSnapshot = ExternalStoreSnapshot<TStore>,
 >(
-  defaultStore: TStore,
-  options?: StoreOptions,
-): DefaultStoreBinding<TStore, TSnapshot>
-
-function bindStore<
-  TStore extends ExternalStore<TSnapshot>,
-  TSnapshot = ExternalStoreSnapshot<TStore>,
->(
-  name: string,
-  defaultStore: TStore,
-  options?: StoreOptions,
-): DefaultStoreBinding<TStore, TSnapshot>
-
-function bindStore<
-  TStore extends ExternalStore<TSnapshot>,
-  TSnapshot = ExternalStoreSnapshot<TStore>,
->(
   nameOrOptions?: string | StoreOptions,
   options?: StoreOptions,
 ): StoreBinding<TStore, TSnapshot>
 ```
 
-The optional `name` only sets the generated Provider and Context names shown in React DevTools; when a class instance is passed, its class name is used automatically.
+The optional `name` only sets the generated Provider and Context names shown in React DevTools.
 
 ### Usage
 

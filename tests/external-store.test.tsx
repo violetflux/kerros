@@ -170,59 +170,24 @@ describe('bindStore', () => {
     }
 
     const store = new PrototypeCounter(5)
-    const [useCounter] = bindStore(store)
+    const [useCounter, CounterProvider] = bindStore<PrototypeCounter>('Counter')
 
     const Counter = () => {
       const { count } = useCounter()
       return <span>{count}</span>
     }
 
-    const view = await render(<Counter />)
+    const view = await render(
+      <CounterProvider store={store}>
+        <Counter />
+      </CounterProvider>,
+    )
 
     expect(view.container.textContent).toBe('5')
 
     await act(() => store.increment())
 
     expect(view.container.textContent).toBe('6')
-  })
-
-  it('supports default external Store bindings with optional Provider overrides', async () => {
-    const defaultStore = createCounterStore(2)
-    const overrideStore = createCounterStore(20)
-    const [useCounter, CounterProvider, useCounterInstance] = bindStore(defaultStore)
-    let seenDefault: CounterStore | undefined
-    let seenOverride: CounterStore | undefined
-
-    const Outside = () => {
-      const { count } = useCounter()
-      seenDefault = useCounterInstance()
-      return <span data-outside>{count}</span>
-    }
-
-    const Inside = () => {
-      const { count } = useCounter()
-      seenOverride = useCounterInstance()
-      return <span data-inside>{count}</span>
-    }
-
-    const view = await render(
-      <div>
-        <Outside />
-        <CounterProvider store={overrideStore}>
-          <Inside />
-        </CounterProvider>
-      </div>,
-    )
-
-    expect(seenDefault).toBe(defaultStore)
-    expect(seenOverride).toBe(overrideStore)
-    expect(view.container.querySelector('[data-outside]')?.textContent).toBe('2')
-    expect(view.container.querySelector('[data-inside]')?.textContent).toBe('20')
-
-    await act(() => defaultStore.setSnapshot({ count: 3, ignored: 0 }))
-
-    expect(view.container.querySelector('[data-outside]')?.textContent).toBe('3')
-    expect(view.container.querySelector('[data-inside]')?.textContent).toBe('20')
   })
 })
 
@@ -270,7 +235,7 @@ describe('Store base class', () => {
       name: 'Alice',
       roles: ['admin'],
     })
-    const [usePermission, PermissionProvider] = bindStore(permissionStore)
+    const [usePermission, PermissionProvider] = bindStore<PermissionStore>('Permission')
     let routeRenders = 0
     let roleRenders = 0
     let actionRenders = 0
@@ -300,11 +265,11 @@ describe('Store base class', () => {
     }
 
     const view = await render(
-      <div>
+      <PermissionProvider store={permissionStore}>
         <RouteView />
         <RoleView />
         <ClearButton />
-      </div>,
+      </PermissionProvider>,
     )
     const initialRouteRenders = routeRenders
     const initialRoleRenders = roleRenders

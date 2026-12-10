@@ -69,7 +69,7 @@ function StreamControls() {
 
 这里没有把 Stream 状态同步进 React。Stream 仍是唯一状态来源，Kerros 只是把它的订阅协议接入 React 渲染。
 
-如果是应用自身需要在路由守卫或请求层维护外部单例，也可以直接把实例传给 `bindStore(authStore)`（可选继承 `Store<TState>` 基类省去订阅样板，也可不继承直接自行实现 `ExternalStore`）；此时 Context 自带默认实例，只在测试或 SSR 需要局部隔离时再挂载 `<AuthProvider store={scopedStore}>`。
+如果是应用自身需要在路由守卫或请求层维护外部实例，也可以选择继承内置的 `Store<TState>` 基类省去订阅与快照合并样板（也可不继承直接自行实现 `ExternalStore`），再用 `bindStore<AuthStore>('Auth')` 创建绑定并在组件树显式挂载 `<AuthProvider store={authStore}>`。
 
 不要对已有 Store 使用 `createStore(() => useSyncExternalStore(...))`。这样会让 Provider 订阅完整快照，再通过另一个容器重新发布。
 

@@ -270,7 +270,7 @@ const [useStream, StreamBindingProvider] = bindStore<Stream>('Stream')
 
 Provider 的 Context 只保存原 Store 实例，组件直接订阅它；Kerros 不复制快照，也不增加中间发布层。创建 Store 的组件继续负责生命周期和命令式访问。
 
-对于应用自身的全局外部单例（例如供路由守卫或请求层共享的认证状态），也可以直接传入实例 `const [useAuth, AuthProvider] = bindStore(authStore)`（默认无需挂载 Provider，测试或 SSR 可按需覆盖），并可选择继承内置的 `Store<TState>` 基类省去订阅样板——**继承 `Store` 是可选的**，不继承时自行实现 `ExternalStore` 的 `getSnapshot` 与 `subscribe` 即可。
+对于应用自身脱离 React 维护的外部状态（例如供路由守卫或请求层共享的认证状态），可以选择继承内置的 `Store<TState>` 基类省去订阅样板，再用 `bindStore<AuthStore>('Auth')` 并在组件树显式挂载 `<AuthProvider store={authStore}>`——**继承 `Store` 是可选的**，不继承时自行实现 `ExternalStore` 的 `getSnapshot` 与 `subscribe` 即可。
 
 一句话理解：`bindStore` 是 External Store 的 React 适配器，不是状态同步器。状态仍只存在于原 Store 中，React 在收到订阅通知后通过 `getSnapshot` 读取它。
 

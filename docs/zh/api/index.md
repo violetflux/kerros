@@ -228,12 +228,12 @@ class AuthStore extends Store<AuthState> {
 }
 
 export const authStore = new AuthStore()
-export const [useAuth, AuthProvider] = bindStore(authStore)
+export const [useAuth, AuthProvider] = bindStore<AuthStore>('Auth')
 ```
 
 - `this.state` 为只读状态对象；`this.setState(patch)` 浅合并状态，字段值未变化时自动跳过通知
 - `getSnapshot()` 惰性生成并缓存纯对象快照，自动合并 `state`、公开 `getter` 的计算值与公开方法（跳过 `_` 前缀私有成员），组件通过 `useAuth()` 解构时仍享有细粒度属性追踪
-- 直接将默认实例传给 `bindStore(authStore)` 时，Context 默认值即为该实例，单页应用无需在根节点挂载 `<AuthProvider>`；测试或服务端渲染需要按作用域隔离时，仍可挂载 `<AuthProvider store={scopedStore}>` 局部覆盖
+- 与普通 External Store 一样，仍需在组件树中显式挂载 `<AuthProvider store={authStore}>` 限定作用域
 
 **继承 `Store` 完全是可选的。** 如果对接的是第三方 SDK 或已有自定义状态引擎，无需继承 `Store`，直接实现 `ExternalStore<TSnapshot>`（提供 `getSnapshot` 与 `subscribe`）即可，如下面的 `Timer` 示例所示。
 
@@ -355,29 +355,12 @@ function bindStore<
   TStore extends ExternalStore<TSnapshot>,
   TSnapshot = ExternalStoreSnapshot<TStore>,
 >(
-  defaultStore: TStore,
-  options?: StoreOptions,
-): DefaultStoreBinding<TStore, TSnapshot>
-
-function bindStore<
-  TStore extends ExternalStore<TSnapshot>,
-  TSnapshot = ExternalStoreSnapshot<TStore>,
->(
-  name: string,
-  defaultStore: TStore,
-  options?: StoreOptions,
-): DefaultStoreBinding<TStore, TSnapshot>
-
-function bindStore<
-  TStore extends ExternalStore<TSnapshot>,
-  TSnapshot = ExternalStoreSnapshot<TStore>,
->(
   nameOrOptions?: string | StoreOptions,
   options?: StoreOptions,
 ): StoreBinding<TStore, TSnapshot>
 ```
 
-可选的 `name` 只用于设置 React DevTools 中展示的 Provider 和 Context 名称；传入类实例时默认根据类名自动推导。
+可选的 `name` 只用于设置 React DevTools 中展示的 Provider 和 Context 名称。
 
 ### 使用方式
 
