@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.4.2
+
+- Use key remapping in `StoreSnapshot<TStore, TState>` so destructured `Store` getters and methods preserve Go-to-Definition targets and JSDoc comments
+- Define `StoreHook`, `StoreGetter`, and `StoreInstanceHook` with function type intersections so Hook calls resolve directly to the user declaration without surfacing internal call-signature definitions
+- Add TypeScript LanguageService regression coverage and publish the runtime and ESLint plugin together as 0.4.2
+
 ## 0.4.1
 
 - Remove the default-instance `bindStore(defaultStore)` overloads so every bound Store Hook continues to require an explicit `<Provider store={...}>` boundary

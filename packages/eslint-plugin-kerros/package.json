@@ -1,6 +1,6 @@
 {
   "name": "@violetflux/eslint-plugin-kerros",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Lightweight ESLint rules for Kerros stores.",
   "repository": {
     "type": "git",
