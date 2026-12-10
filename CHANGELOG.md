@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.4.0
+
+- Add an optional `Store<TState>` base class with read-only `state`, shallow-merged `setState()`, and lazy plain-object snapshots combining state, public getters, and public methods
+- Support passing a default external Store instance directly to `bindStore(defaultStore)` with optional Provider overrides for tests and SSR
+- Preserve the `this` receiver on prototype `getSnapshot()` and `subscribe()` methods of custom `ExternalStore` classes
+- Add regression tests and update the Advanced documentation, READMEs, and Kerros Skill
+- Publish the runtime and ESLint plugin together as 0.4.0; plugin rules remain compatible without changes
+
 ## 0.3.5
 
 - Let `ref()` accept `null` and `undefined` directly while preserving the exact input type
