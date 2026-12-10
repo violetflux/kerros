@@ -8,7 +8,12 @@ import {
   useState,
 } from 'react'
 import { markToTrack } from './access-tracking'
+import { Store } from './store'
+import type { StoreSnapshot, StoreStatePatch } from './store'
 import { useStoreValue } from './tracking'
+
+export { Store }
+export type { StoreSnapshot, StoreStatePatch }
 
 declare const storeHookMarker: unique symbol
 declare const storeGetterMarker: unique symbol
@@ -68,6 +73,12 @@ type ExternalStoreProvider<TStore> = FC<PropsWithChildren<{ store: TStore }>> & 
   readonly [externalStoreProviderMarker]: TStore
 }
 
+/** Provider carrying an optional external Store override when bound with a default instance */
+type DefaultExternalStoreProvider<TStore> = FC<PropsWithChildren<{ store?: TStore }>> & {
+  /** Type-only external Store Provider identity */
+  readonly [externalStoreProviderMarker]: TStore
+}
+
 /** Existing external Store contract supported by bindStore */
 export interface ExternalStore<TSnapshot> {
   /** Read the current immutable snapshot */
@@ -88,6 +99,16 @@ export type StoreBinding<
 > = readonly [
   StoreHook<TSnapshot>,
   ExternalStoreProvider<TStore>,
+  StoreInstanceHook<TStore>,
+]
+
+/** React bindings created for a bound default external Store instance */
+export type DefaultStoreBinding<
+  TStore extends ExternalStore<TSnapshot>,
+  TSnapshot = ExternalStoreSnapshot<TStore>,
+> = readonly [
+  StoreHook<TSnapshot>,
+  DefaultExternalStoreProvider<TStore>,
   StoreInstanceHook<TStore>,
 ]
 
@@ -219,6 +240,21 @@ export function bindStore<
   TStore extends ExternalStore<TSnapshot>,
   TSnapshot = ExternalStoreSnapshot<TStore>,
 >(
+  defaultStore: TStore,
+  options?: StoreOptions,
+): DefaultStoreBinding<TStore, TSnapshot>
+export function bindStore<
+  TStore extends ExternalStore<TSnapshot>,
+  TSnapshot = ExternalStoreSnapshot<TStore>,
+>(
+  name: string,
+  defaultStore: TStore,
+  options?: StoreOptions,
+): DefaultStoreBinding<TStore, TSnapshot>
+export function bindStore<
+  TStore extends ExternalStore<TSnapshot>,
+  TSnapshot = ExternalStoreSnapshot<TStore>,
+>(
   options?: StoreOptions,
 ): StoreBinding<TStore, TSnapshot>
 export function bindStore<
@@ -232,21 +268,40 @@ export function bindStore<
   TStore extends ExternalStore<TSnapshot>,
   TSnapshot = ExternalStoreSnapshot<TStore>,
 >(
-  nameOrOptions: string | StoreOptions = 'KerrosExternalStore',
-  inputOptions?: StoreOptions,
-): StoreBinding<TStore, TSnapshot> {
-  const name = typeof nameOrOptions === 'string'
-    ? nameOrOptions
-    : 'KerrosExternalStore'
-  const options = typeof nameOrOptions === 'string'
-    ? inputOptions
-    : nameOrOptions
+  first?: string | TStore | StoreOptions,
+  second?: TStore | StoreOptions,
+  third?: StoreOptions,
+): StoreBinding<TStore, TSnapshot> | DefaultStoreBinding<TStore, TSnapshot> {
+  let defaultStore: TStore | undefined
+  let name: string
+  let options: StoreOptions | undefined
+
+  if (typeof first === 'string') {
+    name = first
+    if (isExternalStore<TStore>(second)) {
+      defaultStore = second
+      options = third
+    }
+    else {
+      options = second
+    }
+  }
+  else if (isExternalStore<TStore>(first)) {
+    defaultStore = first
+    name = inferExternalStoreName(first)
+    options = second as StoreOptions | undefined
+  }
+  else {
+    name = 'KerrosExternalStore'
+    options = first
+  }
+
   const tracking = options?.tracking ?? true
-  const StoreContext = createContext<TStore | undefined>(undefined)
+  const StoreContext = createContext<TStore | undefined>(defaultStore)
 
   /** Provide one existing Store instance without copying its snapshot */
-  const StoreProvider = ((props: PropsWithChildren<{ store: TStore }>) => {
-    const { children, store } = props
+  const StoreProvider = ((props: PropsWithChildren<{ store?: TStore }>) => {
+    const { children, store = defaultStore } = props
 
     return createElement(StoreContext.Provider, { value: store }, children)
   }) as ExternalStoreProvider<TStore>
@@ -267,6 +322,33 @@ export function bindStore<
   const useInstance = (() => useStoreContext(StoreContext)) as StoreInstanceHook<TStore>
 
   return [useStore, StoreProvider, useInstance] as const
+}
+
+/**
+ * Narrow an arbitrary argument to an external Store instance
+ */
+function isExternalStore<TStore extends ExternalStore<unknown>>(
+  value: unknown,
+): value is TStore {
+  return typeof value === 'object'
+    && value !== null
+    && 'getSnapshot' in value
+    && typeof value.getSnapshot === 'function'
+    && 'subscribe' in value
+    && typeof value.subscribe === 'function'
+}
+
+/**
+ * Infer a readable DevTools display name from an external Store instance
+ */
+function inferExternalStoreName(store: ExternalStore<unknown>) {
+  const ctorName = (store as { constructor?: { name?: string } }).constructor?.name
+  if (!ctorName || ctorName === 'Object' || ctorName === 'Store')
+    return 'KerrosExternalStore'
+  if (ctorName.length > 5 && ctorName.endsWith('Store'))
+    return ctorName.slice(0, -5)
+
+  return ctorName
 }
 
 /**

@@ -75,10 +75,18 @@ export function useStoreValue<TSnapshot, TSelection extends object>(
     },
     [selector, tracking],
   )
+  const subscribe = useCallback(
+    (listener: () => void) => store.subscribe(listener),
+    [store],
+  )
+  const getSnapshot = useCallback(
+    () => store.getSnapshot(),
+    [store],
+  )
   const snapshot = useSyncExternalStoreWithSelector(
-    store.subscribe,
-    store.getSnapshot,
-    store.getSnapshot,
+    subscribe,
+    getSnapshot,
+    getSnapshot,
     selectSnapshot,
     compareSelections,
   )
@@ -117,7 +125,7 @@ export function useStoreValue<TSnapshot, TSelection extends object>(
 /**
  * Compare values by identity first and enumerable top-level fields second
  */
-function shallowEqual(left: unknown, right: unknown) {
+export function shallowEqual(left: unknown, right: unknown) {
   if (Object.is(left, right))
     return true
 

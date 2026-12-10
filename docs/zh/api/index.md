@@ -166,9 +166,9 @@ React Element 和 Portal 会自动作为原子值处理。标准 `useRef()`、`c
 
 `null` 和 `undefined` 会原样返回并保留类型，因此可选对象可以直接传给 `ref(value)`，无需在调用处判空。
 
-## 高级用法：`bindStore(name?)`
+## 高级用法：`bindStore` 与可选的 `Store` 基类
 
-绝大多数应用不需要 `bindStore`。只有当某个库或 SDK 已经在 React 外持有权威状态时，才使用它。
+绝大多数应用不需要 `bindStore`。只有当状态必须在 React 生命周期之外存在（例如第三方 Headless SDK、请求拦截器或路由守卫共享的状态）时，才使用它。
 
 ### 为什么需要这个 API
 
@@ -198,9 +198,44 @@ React 不保存第二份状态，Context 也不保存快照。Context 只负责�
 
 - Store 独立于 React 存在
 - `getSnapshot` 返回缓存过的不可变快照
-- `getSnapshot` 和 `subscribe` 引用稳定，并且调用时不依赖 `this`
+- 实现 `getSnapshot` 和 `subscribe`（普通 `class` 原型方法也会自动保留 `this`）
 
 状态来自 `useState`、`useReducer`、SDK Hook 或其他 custom Hook 时，使用 `createStore`。
+
+### 可选基类 `Store<TState>`（也可不继承自行实现）
+
+如果是在业务中自建脱离 React 的类（如认证凭证、路由权限），可以选择继承内置的 `Store<TState>` 基类，省去手写订阅集合与快照合并样板：
+
+```ts
+import { bindStore, Store } from '@violetflux/kerros'
+
+interface AuthState {
+  token?: string
+}
+
+class AuthStore extends Store<AuthState> {
+  public constructor() {
+    super({ token: undefined })
+  }
+
+  public get isLogin() {
+    return Boolean(this.state.token)
+  }
+
+  public setToken(token?: string) {
+    this.setState({ token })
+  }
+}
+
+export const authStore = new AuthStore()
+export const [useAuth, AuthProvider] = bindStore(authStore)
+```
+
+- `this.state` 为只读状态对象；`this.setState(patch)` 浅合并状态，字段值未变化时自动跳过通知
+- `getSnapshot()` 惰性生成并缓存纯对象快照，自动合并 `state`、公开 `getter` 的计算值与公开方法（跳过 `_` 前缀私有成员），组件通过 `useAuth()` 解构时仍享有细粒度属性追踪
+- 直接将默认实例传给 `bindStore(authStore)` 时，Context 默认值即为该实例，单页应用无需在根节点挂载 `<AuthProvider>`；测试或服务端渲染需要按作用域隔离时，仍可挂载 `<AuthProvider store={scopedStore}>` 局部覆盖
+
+**继承 `Store` 完全是可选的。** 如果对接的是第三方 SDK 或已有自定义状态引擎，无需继承 `Store`，直接实现 `ExternalStore<TSnapshot>`（提供 `getSnapshot` 与 `subscribe`）即可，如下面的 `Timer` 示例所示。
 
 ### 完整计时器示例
 
@@ -305,20 +340,44 @@ interface ExternalStore<TSnapshot> {
   subscribe: (listener: () => void) => () => void
 }
 
+abstract class Store<TState extends object = Record<never, never>>
+  implements ExternalStore<Readonly<TState>> {
+  public constructor(initialState: TState)
+  protected get state(): Readonly<TState>
+  protected setState(
+    patch: Partial<TState> | ((previous: Readonly<TState>) => Partial<TState>),
+  ): void
+  public getSnapshot(): StoreSnapshot<this, TState>
+  public subscribe(listener: () => void): () => void
+}
+
+function bindStore<
+  TStore extends ExternalStore<TSnapshot>,
+  TSnapshot = ExternalStoreSnapshot<TStore>,
+>(
+  defaultStore: TStore,
+  options?: StoreOptions,
+): DefaultStoreBinding<TStore, TSnapshot>
+
+function bindStore<
+  TStore extends ExternalStore<TSnapshot>,
+  TSnapshot = ExternalStoreSnapshot<TStore>,
+>(
+  name: string,
+  defaultStore: TStore,
+  options?: StoreOptions,
+): DefaultStoreBinding<TStore, TSnapshot>
+
 function bindStore<
   TStore extends ExternalStore<TSnapshot>,
   TSnapshot = ExternalStoreSnapshot<TStore>,
 >(
   nameOrOptions?: string | StoreOptions,
   options?: StoreOptions,
-): readonly [
-  StoreHook<TSnapshot>,
-  StoreProvider<{ store: TStore }>,
-  () => TStore,
-]
+): StoreBinding<TStore, TSnapshot>
 ```
 
-可选的 `name` 只用于设置 React DevTools 中展示的 Provider 和 Context 名称。
+可选的 `name` 只用于设置 React DevTools 中展示的 Provider 和 Context 名称；传入类实例时默认根据类名自动推导。
 
 ### 使用方式
 

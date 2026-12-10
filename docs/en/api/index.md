@@ -166,9 +166,9 @@ React elements and portals are atomic automatically. Standard `useRef()` and `cr
 
 `null` and `undefined` pass through unchanged, with their types preserved, so optional objects can be passed directly as `ref(value)` without a null check.
 
-## Advanced: `bindStore(name?)`
+## Advanced: `bindStore` and optional `Store` base class
 
-Most applications do not need `bindStore`. Use it only when a library or SDK already owns authoritative state outside React.
+Most applications do not need `bindStore`. Use it only when state must live outside React's lifecycle—such as an authoritative headless SDK Store, HTTP interceptors, or router guards.
 
 ### Why this API exists
 
@@ -198,9 +198,44 @@ Use `bindStore` only when all of these are true:
 
 - the Store exists independently of React
 - `getSnapshot` returns a cached immutable snapshot
-- `getSnapshot` and `subscribe` are stable functions callable without a receiver
+- the Store exposes `getSnapshot` and `subscribe` (prototype methods on class instances automatically preserve their `this` receiver)
 
 For state created by `useState`, `useReducer`, an SDK Hook, or another custom Hook, use `createStore`.
+
+### Optional `Store<TState>` base class (or implement `ExternalStore` yourself)
+
+When authoring your own external Store class (for example, authentication credentials or route permissions read outside React), you can optionally extend `Store<TState>` instead of hand-writing listener sets and snapshot merging:
+
+```ts
+import { bindStore, Store } from '@violetflux/kerros'
+
+interface AuthState {
+  token?: string
+}
+
+class AuthStore extends Store<AuthState> {
+  public constructor() {
+    super({ token: undefined })
+  }
+
+  public get isLogin() {
+    return Boolean(this.state.token)
+  }
+
+  public setToken(token?: string) {
+    this.setState({ token })
+  }
+}
+
+export const authStore = new AuthStore()
+export const [useAuth, AuthProvider] = bindStore(authStore)
+```
+
+- `this.state` exposes the read-only state object; `this.setState(patch)` shallow-merges updates and skips notifying listeners when no field changed
+- `getSnapshot()` lazily caches a plain-object snapshot combining `state`, evaluated public getters, and public methods (skipping `_`-prefixed private helpers), preserving fine-grained property tracking in `useAuth()`
+- Passing a default instance directly to `bindStore(authStore)` sets it as the Context default value, so SPAs do not need to mount `<AuthProvider>` at the root, while tests and SSR can still mount `<AuthProvider store={scopedStore}>` to isolate a subtree
+
+**Extending `Store` is completely optional.** When integrating an existing third-party SDK or custom engine, implement the structural `ExternalStore<TSnapshot>` interface (`getSnapshot` and `subscribe`) directly without inheriting `Store`, as shown in the `Timer` example below.
 
 ### Complete timer example
 
@@ -305,20 +340,44 @@ interface ExternalStore<TSnapshot> {
   subscribe: (listener: () => void) => () => void
 }
 
+abstract class Store<TState extends object = Record<never, never>>
+  implements ExternalStore<Readonly<TState>> {
+  public constructor(initialState: TState)
+  protected get state(): Readonly<TState>
+  protected setState(
+    patch: Partial<TState> | ((previous: Readonly<TState>) => Partial<TState>),
+  ): void
+  public getSnapshot(): StoreSnapshot<this, TState>
+  public subscribe(listener: () => void): () => void
+}
+
+function bindStore<
+  TStore extends ExternalStore<TSnapshot>,
+  TSnapshot = ExternalStoreSnapshot<TStore>,
+>(
+  defaultStore: TStore,
+  options?: StoreOptions,
+): DefaultStoreBinding<TStore, TSnapshot>
+
+function bindStore<
+  TStore extends ExternalStore<TSnapshot>,
+  TSnapshot = ExternalStoreSnapshot<TStore>,
+>(
+  name: string,
+  defaultStore: TStore,
+  options?: StoreOptions,
+): DefaultStoreBinding<TStore, TSnapshot>
+
 function bindStore<
   TStore extends ExternalStore<TSnapshot>,
   TSnapshot = ExternalStoreSnapshot<TStore>,
 >(
   nameOrOptions?: string | StoreOptions,
   options?: StoreOptions,
-): readonly [
-  StoreHook<TSnapshot>,
-  StoreProvider<{ store: TStore }>,
-  () => TStore,
-]
+): StoreBinding<TStore, TSnapshot>
 ```
 
-The optional `name` only sets the generated Provider and Context names shown in React DevTools.
+The optional `name` only sets the generated Provider and Context names shown in React DevTools; when a class instance is passed, its class name is used automatically.
 
 ### Usage
 

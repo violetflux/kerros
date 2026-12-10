@@ -278,6 +278,8 @@ const [useStream, StreamBindingProvider] = bindStore<Stream>('Stream')
 
 The Provider stores only the original Store instance in Context. Consumers subscribe directly, so Kerros does not copy snapshots or add another publication layer. The component that creates the Store keeps lifecycle and imperative access.
 
+For application-level external singletons (such as auth or permissions read in router guards and HTTP clients), you can pass a default instance directly with `const [useAuth, AuthProvider] = bindStore(authStore)` (making root Provider mounting optional while keeping `<AuthProvider store={scopedStore}>` for test or SSR overrides), and optionally extend the `Store<TState>` base class to skip subscription boilerplate—**extending `Store` is optional**, and third-party or custom stores can implement `ExternalStore` (`getSnapshot` and `subscribe`) directly.
+
 In one sentence: `bindStore` is a React adapter for an external Store, not a state synchronizer. State remains only in the original Store; React reads it with `getSnapshot` after a subscription notification.
 
 If the state begins in `useState`, `useReducer`, an SDK Hook, or another custom Hook, keep using `createStore`.

@@ -69,6 +69,8 @@ The owner that creates `stream` remains responsible for creating, starting, stop
 
 No Stream state is synchronized into React. Stream remains the only source of truth; Kerros only adapts its subscription protocol to React rendering.
 
+When your own application maintains an external singleton for router guards or HTTP clients, you can also pass that default instance directly to `bindStore(authStore)` (optionally extending the `Store<TState>` base class, or implementing `ExternalStore` yourself without inheritance). Context then defaults to that instance, and `<AuthProvider store={scopedStore}>` is only needed when isolating tests or SSR requests.
+
 Do not write `createStore(() => useSyncExternalStore(...))` for an existing Store. That makes the Provider subscribe to the full snapshot and republish it through another container.
 
 ## Call a connection-owning SDK Hook once
