@@ -33,6 +33,12 @@ export abstract class Store<
 
   public constructor(...args: StoreConstructorArgs<TState>) {
     this.#state = Object.assign({}, args[0]) as Readonly<TState>
+
+    // Bind public prototype methods once so they keep `this` when destructured from the instance
+    for (const [key, descriptor] of this.#publicMembers()) {
+      if (typeof descriptor.value === 'function')
+        Object.defineProperty(this, key, { value: descriptor.value.bind(this), writable: true, configurable: true })
+    }
   }
 
   /** Read the current immutable Store state inside subclasses */
@@ -74,9 +80,9 @@ export abstract class Store<
     }
   }
 
-  /** Materialize a plain-object snapshot so property access tracking works across getters and state */
-  #createSnapshot(): StoreSnapshot<this, TState> {
-    const snapshot: Record<string, unknown> = {}
+  /** Collect public subclass members once, nearest override first, skipping private and base members */
+  #publicMembers(): [string, PropertyDescriptor][] {
+    const members: [string, PropertyDescriptor][] = []
     const seen = new Set<string>()
     let prototype = Object.getPrototypeOf(this) as object | null
 
@@ -88,14 +94,25 @@ export abstract class Store<
           continue
 
         seen.add(key)
-
-        if (descriptor.get)
-          snapshot[key] = Reflect.get(this, key)
-        else if (typeof descriptor.value === 'function')
-          snapshot[key] = (descriptor.value as (...args: unknown[]) => unknown).bind(this)
+        members.push([key, descriptor])
       }
 
       prototype = Object.getPrototypeOf(prototype) as object | null
+    }
+
+    return members
+  }
+
+  /** Materialize a plain-object snapshot so property access tracking works across getters and state */
+  #createSnapshot(): StoreSnapshot<this, TState> {
+    const snapshot: Record<string, unknown> = {}
+
+    for (const [key, descriptor] of this.#publicMembers()) {
+      if (descriptor.get)
+        snapshot[key] = Reflect.get(this, key)
+      // Rebinding per snapshot gives methods a fresh identity so tracked consumers re-run after state changes
+      else if (typeof descriptor.value === 'function')
+        snapshot[key] = (descriptor.value as (...args: unknown[]) => unknown).bind(this)
     }
 
     for (const key of Object.keys(this)) {

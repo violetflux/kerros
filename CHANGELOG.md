@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Bind public prototype methods of `Store<TState>` subclasses in the constructor so they can be destructured from the raw instance outside React (router guards, HTTP clients); `_`-prefixed methods and getters are unaffected
+- Keep snapshot methods rebound per snapshot so tracked consumers still re-run after state changes
+
 ## 0.4.2
 
 - Use key remapping in `StoreSnapshot<TStore, TState>` so destructured `Store` getters and methods preserve Go-to-Definition targets and JSDoc comments

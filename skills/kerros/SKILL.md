@@ -125,7 +125,7 @@ Treat `useStream()` as a read-only tracked render snapshot: destructure it, keep
 
 Keep creation, start, stop, and disposal in the owner that creates the instance. If that owner already has the instance, use it directly instead of calling the instance Hook.
 
-When authoring an application-owned external Store (e.g., for HTTP interceptors or router guards), you can optionally extend `Store<TState>` (`this.state`, `this.setState(...)`, automatic plain-object snapshot combining state, public getters, and public methods), bind it with `bindStore<AuthStore>('Auth')`, and mount `<AuthProvider store={authStore}>` explicitly at the shared ancestor boundary. Extending `Store` is optional—any object or class implementing `ExternalStore<TSnapshot>` (`getSnapshot` and `subscribe`) works directly with `bindStore`.
+When authoring an application-owned external Store (e.g., for HTTP interceptors or router guards), you can optionally extend `Store<TState>` (`this.state`, `this.setState(...)`, automatic plain-object snapshot combining state, public getters, and public methods), bind it with `bindStore<AuthStore>('Auth')`, and mount `<AuthProvider store={authStore}>` explicitly at the shared ancestor boundary. Public methods are bound in the constructor, so guards and interceptors may destructure them from the raw instance (`const { hasRole } = authStore`), while components must still read through the Hook. Extending `Store` is optional—any object or class implementing `ExternalStore<TSnapshot>` (`getSnapshot` and `subscribe`) works directly with `bindStore`.
 
 Do not replace this with `createStore(() => useSyncExternalStore(...))`; that subscribes the Provider to the entire external snapshot and republishes it through a second container.
 

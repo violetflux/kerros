@@ -233,6 +233,7 @@ export const [useAuth, AuthProvider] = bindStore<AuthStore>('Auth')
 
 - `this.state` exposes the read-only state object; `this.setState(patch)` shallow-merges updates and skips notifying listeners when no field changed
 - `getSnapshot()` lazily caches a plain-object snapshot combining `state`, evaluated public getters, and public methods (skipping `_`-prefixed private helpers), preserving fine-grained property tracking in `useAuth()`
+- Public methods are bound with `bind(this)` at construction (`_`-prefixed private methods are skipped), so outside React, in router guards or HTTP clients, you can destructure instance methods such as `const { setToken } = authStore`; getters are evaluated at destructuring time. Inside components keep reading through `useAuth()` for reactive tracking and never render from a destructured raw instance
 - Like any bound external Store, mount `<AuthProvider store={authStore}>` explicitly at the shared React ancestor boundary
 
 **Extending `Store` is completely optional.** When integrating an existing third-party SDK or custom engine, implement the structural `ExternalStore<TSnapshot>` interface (`getSnapshot` and `subscribe`) directly without inheriting `Store`, as shown in the `Timer` example below.

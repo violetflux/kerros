@@ -233,6 +233,7 @@ export const [useAuth, AuthProvider] = bindStore<AuthStore>('Auth')
 
 - `this.state` 为只读状态对象；`this.setState(patch)` 浅合并状态，字段值未变化时自动跳过通知
 - `getSnapshot()` 惰性生成并缓存纯对象快照，自动合并 `state`、公开 `getter` 的计算值与公开方法（跳过 `_` 前缀私有成员），组件通过 `useAuth()` 解构时仍享有细粒度属性追踪
+- 公开方法在构造时已自动 `bind(this)`（跳过 `_` 前缀私有方法），在路由守卫、请求层等 React 之外可以直接解构实例方法，如 `const { setToken } = authStore`；`getter` 解构时会立即求值。组件内仍通过 `useAuth()` 读取以获得响应式追踪，不要解构原始实例用于渲染
 - 与普通 External Store 一样，仍需在组件树中显式挂载 `<AuthProvider store={authStore}>` 限定作用域
 
 **继承 `Store` 完全是可选的。** 如果对接的是第三方 SDK 或已有自定义状态引擎，无需继承 `Store`，直接实现 `ExternalStore<TSnapshot>`（提供 `getSnapshot` 与 `subscribe`）即可，如下面的 `Timer` 示例所示。

@@ -313,6 +313,27 @@ describe('Store base class', () => {
     expect(permissionStore.getSnapshot().account).toBeUndefined()
   })
 
+  it('binds public methods so destructured calls outside React keep `this`', () => {
+    const permissionStore = new PermissionStore({
+      name: 'Alice',
+      roles: ['admin'],
+    })
+    const { clear, defaultRoute, hasRole, setAccount } = permissionStore
+
+    expect(defaultRoute).toBe('/')
+    expect(hasRole('admin')).toBe(true)
+
+    setAccount({ name: 'Bob', roles: ['member'] })
+    expect(hasRole('admin')).toBe(false)
+    expect(permissionStore.defaultRoute).toBe('/denied')
+
+    clear()
+    expect(permissionStore.getSnapshot().account).toBeUndefined()
+
+    // Bound methods stay non-enumerable so they never leak into the snapshot as state
+    expect(Object.keys(permissionStore)).not.toContain('hasRole')
+  })
+
   it('supports functional setState patches and empty initial state', () => {
     class CounterStore extends Store<{ count: number }> {
       public constructor() {
