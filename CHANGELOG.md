@@ -2,8 +2,11 @@
 
 ## Unreleased
 
+## 0.4.3
+
 - Bind public prototype methods of `Store<TState>` subclasses in the constructor so they can be destructured from the raw instance outside React (router guards, HTTP clients); `_`-prefixed methods and getters are unaffected
 - Keep snapshot methods rebound per snapshot so tracked consumers still re-run after state changes
+- Publish the runtime and ESLint plugin together as 0.4.3
 
 ## 0.4.2
 
