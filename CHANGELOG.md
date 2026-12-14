@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.5.0
+
+- Add an optional Vite 8 plugin at `@violetflux/kerros/vite`. Register `kerros()` once alongside `react()` in `vite.config.ts` to enable client hot updates without changing Store declarations.
+- Keep `createStore` and `bindStore` consumers connected to mounted Providers across updates, including scoped getter lookups.
+- Refresh named model Hooks in the same module through React Fast Refresh. Compatible edits preserve local state. Changing the Hook signature can remount the Provider and reset state.
+- Skip the transform during SSR and production builds.
+- Release the ESLint plugin at 0.5.0 alongside the runtime. Its rules are unchanged.
+
 ## 0.4.3
 
 - Bind public prototype methods of `Store<TState>` subclasses in the constructor so they can be destructured from the raw instance outside React (router guards, HTTP clients); `_`-prefixed methods and getters are unaffected
