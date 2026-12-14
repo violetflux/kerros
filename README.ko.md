@@ -95,6 +95,10 @@ React Element와 Portal은 자동으로 원자 값이 됩니다. `useRef()`와 `
 
 고급 통합이 필요한 기존 Headless External Store에만 `bindStore`를 사용하세요. 일반 Hook 상태에는 `createStore`를 사용합니다. Context는 원래 Store 인스턴스만 보관하고 소비자는 `getSnapshot`과 `subscribe`를 직접 사용합니다.
 
+## Vite HMR
+
+Vite 8과 `@vitejs/plugin-react`를 사용한다면 `@violetflux/kerros/vite`에서 `kerros`를 가져와 `vite.config.ts`에 `react()`와 함께 `kerros()`를 한 번 등록하세요.
+
 ## 문서
 
 - [소개](https://violetflux.github.io/kerros/ko/guide/introduction)

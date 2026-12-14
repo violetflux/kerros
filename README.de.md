@@ -94,6 +94,10 @@ React-Elemente und Portale sind automatisch atomar. `useRef()` und `createRef()`
 
 `bindStore` ist eine fortgeschrittene Integration ausschließlich für einen bestehenden Headless External Store. Für normalen Hook-Zustand bleibt `createStore` die richtige Wahl. Der Context enthält nur die ursprüngliche Store-Instanz; Verbraucher verwenden `getSnapshot` und `subscribe` direkt.
 
+## Vite HMR
+
+Mit Vite 8 und `@vitejs/plugin-react` füge `kerros()` aus `@violetflux/kerros/vite` einmal neben `react()` in `vite.config.ts` ein.
+
 ## Dokumentation
 
 - [Einführung](https://violetflux.github.io/kerros/de/guide/introduction)

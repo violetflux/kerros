@@ -14,6 +14,24 @@ import CounterDemo from '../../_components/CounterDemo'
 
 Kerros 是标准 npm 包，使用 npm、pnpm、Yarn 或 Bun 都可以。它支持 React 17、React 18 和 React 19。
 
+## Vite HMR
+
+使用 Vite 8 和 `@vitejs/plugin-react` 时，从 `@violetflux/kerros/vite` 导入 `kerros`，在 `vite.config.ts` 中与 `react()` 一起注册一次即可。
+
+```ts
+import react from '@vitejs/plugin-react'
+import { kerros } from '@violetflux/kerros/vite'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  plugins: [react(), kerros()],
+})
+```
+
+编辑同一模块中的具名模型 Hook 时，Fast Refresh 会更新已挂载的 Provider。Hook 签名兼容时会保留局部状态，增删 Hook 则可能触发重新挂载并重置状态。
+
+插件识别模块顶层变量声明中直接从 `@violetflux/kerros` 导入并调用的 `createStore` 和 `bindStore`。热更新时，同一声明复用原有的 Context 和 getter 注册记录。服务端渲染与生产构建不受影响。
+
 ## 创建一个 Store
 
 在 Kerros 中，任意 custom Hook 经过 `createStore` 包装后，就能在一组组件之间共享状态。

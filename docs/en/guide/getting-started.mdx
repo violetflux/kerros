@@ -14,6 +14,24 @@ import CounterDemo from '../../_components/CounterDemo'
 
 Kerros is a standard npm package. npm, pnpm, Yarn, and Bun are all supported, as are React 17, React 18, and React 19.
 
+## Vite HMR
+
+With Vite 8 and `@vitejs/plugin-react`, add `kerros()` from `@violetflux/kerros/vite` once alongside `react()` in `vite.config.ts`.
+
+```ts
+import react from '@vitejs/plugin-react'
+import { kerros } from '@violetflux/kerros/vite'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  plugins: [react(), kerros()],
+})
+```
+
+Fast Refresh updates the mounted Provider when you edit a named model Hook in the same module. Compatible Hook signatures preserve local state. Adding or removing a Hook may remount the Provider and reset its state.
+
+The plugin recognizes top-level variable declarations that call `createStore` or `bindStore` imported directly from `@violetflux/kerros`. It keeps the Context and getter registrations across module updates. SSR and production builds are unchanged.
+
 ## Create a Store
 
 In Kerros, any custom Hook can become shared state after being wrapped with `createStore`.

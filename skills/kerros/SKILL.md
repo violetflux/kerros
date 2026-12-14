@@ -30,6 +30,10 @@ bun add @violetflux/kerros
 
 Kerros supports React 17, 18, and 19. Do not change package managers or create an additional lockfile.
 
+## Vite HMR
+
+For client HMR with Vite 8 and `@vitejs/plugin-react`, check that the installed package exports `@violetflux/kerros/vite`. Import `kerros` from that entry and add `kerros()` once to the Vite plugins. Keep `createStore` and `bindStore` as direct imports and calls in top-level variable declarations. Keep the named model Hook in the same file. The plugin preserves Context identity and getter registrations. Fast Refresh updates the Provider and can reset state if Hook signatures change.
+
 ## Core pattern
 
 Define the Store implementation as a top-level named Hook ending in `Model`, then pass that function to `createStore`. The model may return both state and actions. Name the public pair after the domain; do not repeat `Store` unless the codebase already requires it.

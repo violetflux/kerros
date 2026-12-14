@@ -298,6 +298,10 @@ export default [kerros.configs.recommended]
 
 维护者还需要分别为 `@violetflux/kerros` 和 `@violetflux/eslint-plugin-kerros` 配置 npm Trusted Publisher。这是唯一的仓库外发布步骤；仓库内工作流会先检查并发布运行库，再发布插件。
 
+## Vite HMR
+
+使用 Vite 8 和 `@vitejs/plugin-react` 时，从 `@violetflux/kerros/vite` 导入 `kerros`，在 `vite.config.ts` 中与 `react()` 一起注册一次即可。
+
 ## 文档
 
 - [介绍](https://violetflux.github.io/kerros/zh/guide/introduction)

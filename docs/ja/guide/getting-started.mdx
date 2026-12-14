@@ -14,6 +14,24 @@ import CounterDemo from '../../_components/CounterDemo'
 
 Kerros は npm、pnpm、Yarn、Bun で利用でき、React 17、18、19 をサポートします。
 
+## Vite HMR
+
+Vite 8 と `@vitejs/plugin-react` を使う場合は、`@violetflux/kerros/vite` から `kerros` をインポートし、`vite.config.ts` に `react()` と並べて `kerros()` を一度登録します。
+
+```ts
+import react from '@vitejs/plugin-react'
+import { kerros } from '@violetflux/kerros/vite'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  plugins: [react(), kerros()],
+})
+```
+
+同じモジュール内で名前付きのモデル Hook を編集すると、Fast Refresh がマウント中の Provider を更新します。Hook のシグネチャに互換性があればローカル状態は維持されます。Hook を追加・削除すると、Provider が再マウントされて状態がリセットされる場合があります。
+
+このプラグインは、`@violetflux/kerros` から直接インポートした `createStore` または `bindStore` を呼び出すモジュール最上位の変数宣言を認識します。更新時に Context と getter の登録情報を引き継ぎます。SSR と本番ビルドには影響しません。
+
 ## Store を作成する
 
 任意の custom Hook を `createStore` でラップすると、コンポーネント間で状態を共有できます。

@@ -126,11 +126,20 @@ const useStoreLayoutEffect = typeof window === 'undefined'
 export function createStore<TStore, TProps = Record<never, never>>(
   useModel: (props: TProps) => TStore,
   options?: StoreOptions,
+): readonly [StoreHook<TStore>, StoreProvider<TProps>, StoreGetter<TStore>]
+export function createStore<TStore, TProps = Record<never, never>>(
+  useModel: (props: TProps) => TStore,
+  options?: StoreOptions,
+  // Injected by the Vite plugin only. Each declaration owns a separate binding.
+  hot: {
+    context?: Context<StoreContainer<TStore> | undefined>
+    registrations?: StoreRegistration<TStore>[]
+  } = {},
 ): readonly [StoreHook<TStore>, StoreProvider<TProps>, StoreGetter<TStore>] {
-  const StoreContext = createContext<StoreContainer<TStore> | undefined>(undefined)
+  const StoreContext = hot.context ??= createContext<StoreContainer<TStore> | undefined>(undefined)
   const storeName = useModel.name || 'KerrosStore'
   const tracking = options?.tracking ?? true
-  const registrations: StoreRegistration<TStore>[] = []
+  const registrations: StoreRegistration<TStore>[] = hot.registrations ??= []
 
   /** Run the model Hook and publish its committed snapshot */
   const StoreProvider: StoreProvider<TProps> = (props) => {
@@ -236,6 +245,7 @@ export function bindStore<
 >(
   nameOrOptions: string | StoreOptions = 'KerrosExternalStore',
   inputOptions?: StoreOptions,
+  hot: { context?: Context<TStore | undefined> } = {},
 ): StoreBinding<TStore, TSnapshot> {
   const name = typeof nameOrOptions === 'string'
     ? nameOrOptions
@@ -244,7 +254,7 @@ export function bindStore<
     ? inputOptions
     : nameOrOptions
   const tracking = options?.tracking ?? true
-  const StoreContext = createContext<TStore | undefined>(undefined)
+  const StoreContext = hot.context ??= createContext<TStore | undefined>(undefined)
 
   /** Provide one existing Store instance without copying its snapshot */
   const StoreProvider = ((props: PropsWithChildren<{ store: TStore }>) => {

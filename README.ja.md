@@ -95,6 +95,10 @@ React Element と Portal は自動的に原子的な値になります。`useRef
 
 高度な連携として、既存の Headless External Store にだけ `bindStore` を使います。通常の Hook 状態には `createStore` を使ってください。Context は元の Store インスタンスだけを保持し、コンシューマーは `getSnapshot` と `subscribe` を直接利用します。
 
+## Vite HMR
+
+Vite 8 と `@vitejs/plugin-react` を使う場合は、`@violetflux/kerros/vite` から `kerros` をインポートし、`vite.config.ts` に `react()` と並べて `kerros()` を一度登録します。
+
 ## ドキュメント
 
 - [はじめに](https://violetflux.github.io/kerros/ja/guide/introduction)

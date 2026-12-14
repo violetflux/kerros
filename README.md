@@ -306,6 +306,10 @@ The six included rules cover factory scope, model and binding names, selector pa
 
 For maintainers, npm Trusted Publisher entries must be configured for both `@violetflux/kerros` and `@violetflux/eslint-plugin-kerros`. That npm-side configuration is the only release step outside this repository; CI checks and publishes the runtime first, then the plugin.
 
+## Vite HMR
+
+With Vite 8 and `@vitejs/plugin-react`, add `kerros()` from `@violetflux/kerros/vite` once alongside `react()` in `vite.config.ts`.
+
 ## Documentation
 
 - [Introduction](https://violetflux.github.io/kerros/guide/introduction)
