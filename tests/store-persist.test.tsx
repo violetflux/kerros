@@ -1,3 +1,4 @@
+import { renderToString } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PersistStorage, QueryClientLike, QueryOptionsLike, StoreQueryKey } from '../src'
 import { bindStore, fromQuery, Store } from '../src'
@@ -66,12 +67,8 @@ describe('Store field-level persistence and external sources', () => {
         this.setState(prev => ({ tempCount: prev.tempCount + 1 }))
       }
 
-      public dispose() {
-        this.disposeStore()
-      }
-
       public resetUnit() {
-        this.resetStore(['unitId'])
+        this.resetState(['unitId'])
       }
 
       public setUnit(unitId: string) {
@@ -82,8 +79,8 @@ describe('Store field-level persistence and external sources', () => {
     const setItemSpy = vi.spyOn(Storage.prototype, 'setItem')
     const store = new UnitPreferenceStore()
     expect(store.getSnapshot().unitId).toBe('default-unit')
-    expect('resetStore' in store.getSnapshot()).toBe(false)
-    expect('disposeStore' in store.getSnapshot()).toBe(false)
+    expect('resetState' in store.getSnapshot()).toBe(false)
+    expect('setState' in store.getSnapshot()).toBe(false)
 
     // Updating a non-persisted field never writes to Web Storage
     store.bumpTemp()
@@ -105,8 +102,6 @@ describe('Store field-level persistence and external sources', () => {
     })
     expect(window.sessionStorage.getItem('kerros-session-unit')).toBeNull()
 
-    store.dispose()
-    hydrated.dispose()
     setItemSpy.mockRestore()
   })
 
@@ -129,11 +124,7 @@ describe('Store field-level persistence and external sources', () => {
       }
 
       public clear() {
-        this.resetStore()
-      }
-
-      public dispose() {
-        this.disposeStore()
+        this.resetState()
       }
 
       public setPayload(payload?: SessionPayload) {
@@ -170,12 +161,9 @@ describe('Store field-level persistence and external sources', () => {
     writer.clear()
     expect(writer.getSnapshot().payload).toBeUndefined()
     expect(window.localStorage.getItem('kerros-complex-payload')).toBeNull()
-
-    writer.dispose()
-    reader.dispose()
   })
 
-  it('enforces ttl, expiresAt, version migration, custom codecs, and corrupt cache cleanup', () => {
+  it('enforces ttl, expiresAt, version migration, and corrupt cache cleanup', () => {
     const backing = new Map<string, string>()
     const onError = vi.fn()
     const driver: PersistStorage = {
@@ -286,7 +274,7 @@ describe('Store field-level persistence and external sources', () => {
     }
   })
 
-  it('synchronizes cross-tab StorageEvent updates to React consumers without writing back', async () => {
+  it('synchronizes cross-tab StorageEvent updates while subscribed and reconciles passively after unmount', async () => {
     class SharedAuthStore extends Store<{ token: string }> {
       public constructor() {
         super([
@@ -298,8 +286,8 @@ describe('Store field-level persistence and external sources', () => {
         ])
       }
 
-      public dispose() {
-        this.disposeStore()
+      public get isLogin() {
+        return this.state.token !== 'guest'
       }
     }
 
@@ -353,11 +341,17 @@ describe('Store field-level persistence and external sources', () => {
     })
     expect(view.container.textContent).toBe('guest')
 
+    // After unmounting all subscribers, window listener is auto-removed while passive reads still reconcile
     await view.unmount()
-    store.dispose()
+    window.localStorage.setItem(
+      'kerros-shared-auth',
+      JSON.stringify({ __k: 1, v: 0, s: 'passive-login-token' }),
+    )
+    expect(store.isLogin).toBe(true)
+    expect(store.getSnapshot().token).toBe('passive-login-token')
   })
 
-  it('syncs external query cache via fromQuery and keeps source truth across resetStore', async () => {
+  it('auto-manages fromQuery subscriptions by ref-count and keeps source truth across resetState', async () => {
     const queryClient = createFakeQueryClient()
     const profileOptions: QueryOptionsLike<FakeAccount> = {
       queryFn: () => Promise.resolve({ id: 'u-1', name: 'Alice' }),
@@ -386,12 +380,8 @@ describe('Store field-level persistence and external sources', () => {
         return this.state.account?.name ?? 'anonymous'
       }
 
-      public dispose() {
-        this.disposeStore()
-      }
-
       public reset() {
-        this.resetStore()
+        this.resetState()
       }
 
       public selectUnit(unitId: string) {
@@ -402,24 +392,41 @@ describe('Store field-level persistence and external sources', () => {
     const store = new PermissionStore()
     const [usePermission, PermissionProvider] = bindStore<PermissionStore>('Permission')
 
+    // Zero active subscriptions before mount and during SSR (zero server memory leak)
+    expect(queryClient.listenerCount()).toBe(0)
+    expect(store.accountName).toBe('Alice')
+
     const ProfileBanner = () => {
       const { accountName, selectedUnitId } = usePermission()
       return <span>{`${accountName}:${selectedUnitId ?? 'none'}`}</span>
     }
+
+    const ssrHtml = renderToString(
+      <PermissionProvider store={store}>
+        <ProfileBanner />
+      </PermissionProvider>,
+    )
+    expect(ssrHtml).toContain('Alice:none')
+    expect(queryClient.listenerCount()).toBe(0)
+
+    // Imperative query update while unmounted is reconciled lazily on passive read
+    queryClient.setQueryData(profileOptions.queryKey, { id: 'u-1', name: 'Alice2' })
+    expect(store.accountName).toBe('Alice2')
 
     const view = await render(
       <PermissionProvider store={store}>
         <ProfileBanner />
       </PermissionProvider>,
     )
-    expect(view.container.textContent).toBe('Alice:none')
+    expect(queryClient.listenerCount()).toBe(1)
+    expect(view.container.textContent).toBe('Alice2:none')
 
     await act(() => store.selectUnit('unit-1'))
-    expect(view.container.textContent).toBe('Alice:unit-1')
+    expect(view.container.textContent).toBe('Alice2:unit-1')
 
-    // resetStore clears local persisted fields while keeping source-backed fields aligned with queryClient
+    // resetState clears local persisted fields while keeping source-backed fields aligned with queryClient
     await act(() => store.reset())
-    expect(view.container.textContent).toBe('Alice:none')
+    expect(view.container.textContent).toBe('Alice2:none')
     expect(window.localStorage.getItem('kerros-selected-unit')).toBeNull()
 
     await act(() => {
@@ -430,8 +437,8 @@ describe('Store field-level persistence and external sources', () => {
     await act(() => queryClient.clear())
     expect(view.container.textContent).toBe('anonymous:none')
 
+    // Unmounting last consumer detaches external query subscription automatically without dispose()
     await view.unmount()
-    store.dispose()
     expect(queryClient.listenerCount()).toBe(0)
   })
 })

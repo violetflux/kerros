@@ -232,7 +232,7 @@ export const [useAuth, AuthProvider] = bindStore<AuthStore>('Auth')
 ```
 
 - `this.state` exposes the read-only state object; `this.setState(patch)` shallow-merges updates and skips notifying listeners when no field changed
-- `super(rules)` or `super(initialState, rules)` optionally binds individual fields to synchronous persistence (`storage: 'key'` or `{ store: 'local' | 'session' | customStorage, key }`, preserving `Date`, `Map`, and `Set`, with optional `initialValue`, `ttl`, `expiresAt`, `version`, `migrate`, and cross-tab `storage` event sync) or to an external one-way `ExternalStore` (`source`, such as `fromQuery(queryClient, queryOptions)`), while `this.resetStore(keys?)` restores initial values and removes persisted keys (and `this.disposeStore()` detaches rule listeners for temporary instances)
+- `super(rules)` or `super(initialState, rules)` optionally binds individual fields to synchronous persistence (`storage: 'key'` or `{ store: 'local' | 'session' | customStorage, key }`, preserving `Date`, `Map`, and `Set`, with optional `initialValue`, `ttl`, `expiresAt`, `version`, `migrate`, and cross-tab `storage` event sync) or to an external one-way `ExternalStore` (`source`, such as `fromQuery(queryClient, queryOptions)`), while `this.resetState(keys?)` restores initial values and removes persisted keys; external listeners attach and detach automatically based on active subscriber count
 - `getSnapshot()` lazily caches a plain-object snapshot combining `state`, evaluated public getters, and public methods (skipping `_`-prefixed private helpers), preserving fine-grained property tracking in `useAuth()`
 - Public methods are bound with `bind(this)` at construction (`_`-prefixed private methods are skipped), so outside React, in router guards or HTTP clients, you can destructure instance methods such as `const { setToken } = authStore`; getters are evaluated at destructuring time. Inside components keep reading through `useAuth()` for reactive tracking and never render from a destructured raw instance
 - Like any bound external Store, mount `<AuthProvider store={authStore}>` explicitly at the shared React ancestor boundary
@@ -351,8 +351,7 @@ abstract class Store<TState extends object = Record<never, never>>
   protected setState(
     patch: Partial<TState> | ((previous: Readonly<TState>) => Partial<TState>),
   ): void
-  protected resetStore(keys?: readonly (keyof TState)[]): void
-  protected disposeStore(): void
+  protected resetState(keys?: readonly (keyof TState)[]): void
   public getSnapshot(): StoreSnapshot<this, TState>
   public subscribe(listener: () => void): () => void
 }

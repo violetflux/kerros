@@ -50,8 +50,25 @@ export type StoreConstructorArgs<TState extends object> = Record<never, never> e
 
 interface BoundPersistRule<TState extends object, K extends keyof TState = keyof TState> {
   key: K
+  lastRaw: string | null
   resolved: ResolvedFieldStorage
   rule: StorePersistFieldRule<TState[K]>
+}
+
+/** Read raw storage text without throwing so lastRaw tracking stays safe across drivers */
+function safeReadRaw<TState extends object>(bound: BoundPersistRule<TState>): {
+  ok: boolean
+  raw: string | null
+} {
+  try {
+    return {
+      ok: true,
+      raw: bound.resolved.driver.getItem(bound.resolved.key),
+    }
+  }
+  catch {
+    return { ok: false, raw: null }
+  }
 }
 
 /**
@@ -65,6 +82,7 @@ export abstract class Store<
   readonly #sourceRules = new Map<keyof TState, ExternalStore<unknown>>()
   readonly #cleanups: Array<() => void> = []
   readonly #initialState: Readonly<TState>
+  #creatingSnapshot = false
   #snapshot: StoreSnapshot<this, TState> | undefined
   #state: Readonly<TState>
 
@@ -106,10 +124,6 @@ export abstract class Store<
         const source = item.source
         this.#sourceRules.set(fieldKey, source)
         hydratedState[propName] = source.getSnapshot()
-        const unsubscribe = source.subscribe(() => {
-          this.#applyFieldValue(fieldKey, source.getSnapshot())
-        })
-        this.#cleanups.push(unsubscribe)
         continue
       }
 
@@ -118,25 +132,16 @@ export abstract class Store<
         const fallback = baseInitial[propName] as TState[typeof fieldKey]
         const bound: BoundPersistRule<TState> = {
           key: fieldKey,
+          lastRaw: null,
           resolved,
           rule: item,
         }
+        const { found, value } = readPersistedField(resolved, item, fallback)
+        bound.lastRaw = safeReadRaw(bound).raw
         this.#persistRules.set(fieldKey, bound)
 
-        const { found, value } = readPersistedField(resolved, item, fallback)
         if (found)
           hydratedState[propName] = value
-
-        if (item.sync !== false && resolved.driver.subscribe) {
-          const unsubscribe = resolved.driver.subscribe(resolved.key, () => {
-            const nextFallback = this.#initialState[fieldKey]
-            const next = readPersistedField(resolved, item, nextFallback)
-            const shouldDelete = !next.found
-              && !Object.prototype.hasOwnProperty.call(this.#initialState, propName)
-            this.#applyFieldValue(fieldKey, next.value, shouldDelete)
-          })
-          this.#cleanups.push(unsubscribe)
-        }
       }
     }
 
@@ -151,6 +156,9 @@ export abstract class Store<
 
   /** Read the current immutable Store state inside subclasses */
   protected get state(): Readonly<TState> {
+    if (this.#listeners.size === 0 && !this.#creatingSnapshot)
+      this.#syncPassiveExternal()
+
     return this.#state
   }
 
@@ -169,15 +177,17 @@ export abstract class Store<
     this.#snapshot = undefined
 
     for (const [fieldKey, bound] of this.#persistRules) {
-      if (!Object.is(prevState[fieldKey], nextState[fieldKey]))
+      if (!Object.is(prevState[fieldKey], nextState[fieldKey])) {
         writePersistedField(bound.resolved, bound.rule, nextState[fieldKey])
+        bound.lastRaw = safeReadRaw(bound).raw
+      }
     }
 
     this.#notify()
   }
 
   /** Restore all fields (or selected keys) to initial values and remove persisted storage entries */
-  protected resetStore(keys?: readonly (keyof TState)[]): void {
+  protected resetState(keys?: readonly (keyof TState)[]): void {
     let nextRecord: Record<string, unknown>
 
     if (!keys) {
@@ -192,6 +202,7 @@ export abstract class Store<
         catch (error) {
           bound.rule.onError?.(error)
         }
+        bound.lastRaw = safeReadRaw(bound).raw
       }
     }
     else {
@@ -218,6 +229,7 @@ export abstract class Store<
           catch (error) {
             bound.rule.onError?.(error)
           }
+          bound.lastRaw = safeReadRaw(bound).raw
         }
       }
     }
@@ -231,28 +243,93 @@ export abstract class Store<
     this.#notify()
   }
 
-  /** Release external source and cross-tab storage subscriptions attached by field rules */
-  protected disposeStore(): void {
+  /** Read the cached plain-object snapshot combining state, public getters, and public methods */
+  public getSnapshot(): StoreSnapshot<this, TState> {
+    if (this.#listeners.size === 0 && !this.#creatingSnapshot)
+      this.#syncPassiveExternal()
+
+    if (this.#snapshot === undefined) {
+      this.#creatingSnapshot = true
+      try {
+        this.#snapshot = this.#createSnapshot()
+      }
+      finally {
+        this.#creatingSnapshot = false
+      }
+    }
+
+    return this.#snapshot
+  }
+
+  /** Subscribe to Store state transitions, lazily attaching external rule listeners while observed */
+  public subscribe(listener: () => void): () => void {
+    if (this.#listeners.size === 0) {
+      this.#syncPassiveExternal()
+      this.#attachExternalSubscriptions()
+    }
+
+    this.#listeners.add(listener)
+
+    return () => {
+      this.#listeners.delete(listener)
+      if (this.#listeners.size === 0)
+        this.#detachExternalSubscriptions()
+    }
+  }
+
+  /** Attach external source and cross-tab storage listeners when subscriber count transitions 0 -> 1 */
+  #attachExternalSubscriptions(): void {
+    for (const [fieldKey, source] of this.#sourceRules) {
+      const unsubscribe = source.subscribe(() => {
+        this.#applyFieldValue(fieldKey, source.getSnapshot() as TState[typeof fieldKey])
+      })
+      this.#cleanups.push(unsubscribe)
+    }
+
+    for (const [fieldKey, bound] of this.#persistRules) {
+      if (bound.rule.sync !== false && bound.resolved.driver.subscribe) {
+        const propName = String(fieldKey)
+        const unsubscribe = bound.resolved.driver.subscribe(bound.resolved.key, () => {
+          const nextFallback = this.#initialState[fieldKey]
+          const next = readPersistedField(bound.resolved, bound.rule, nextFallback)
+          bound.lastRaw = safeReadRaw(bound).raw
+          const shouldDelete = !next.found
+            && !Object.prototype.hasOwnProperty.call(this.#initialState, propName)
+          this.#applyFieldValue(fieldKey, next.value, shouldDelete)
+        })
+        this.#cleanups.push(unsubscribe)
+      }
+    }
+  }
+
+  /** Detach external source and cross-tab storage listeners when subscriber count drops 1 -> 0 */
+  #detachExternalSubscriptions(): void {
     while (this.#cleanups.length > 0) {
       const cleanup = this.#cleanups.pop()
       cleanup?.()
     }
   }
 
-  /** Read the cached plain-object snapshot combining state, public getters, and public methods */
-  public getSnapshot(): StoreSnapshot<this, TState> {
-    if (this.#snapshot === undefined)
-      this.#snapshot = this.#createSnapshot()
+  /** Reconcile external sources and cross-tab storage lazily during passive reads with zero subscribers */
+  #syncPassiveExternal(): void {
+    for (const [fieldKey, source] of this.#sourceRules)
+      this.#applyFieldValue(fieldKey, source.getSnapshot() as TState[typeof fieldKey], false, false)
 
-    return this.#snapshot
-  }
+    for (const [fieldKey, bound] of this.#persistRules) {
+      if (bound.rule.sync === false || !bound.resolved.driver.subscribe)
+        continue
 
-  /** Subscribe to Store state transitions */
-  public subscribe(listener: () => void): () => void {
-    this.#listeners.add(listener)
+      const current = safeReadRaw(bound)
+      if (!current.ok || current.raw === bound.lastRaw)
+        continue
 
-    return () => {
-      this.#listeners.delete(listener)
+      const propName = String(fieldKey)
+      const nextFallback = this.#initialState[fieldKey]
+      const next = readPersistedField(bound.resolved, bound.rule, nextFallback)
+      bound.lastRaw = safeReadRaw(bound).raw
+      const shouldDelete = !next.found
+        && !Object.prototype.hasOwnProperty.call(this.#initialState, propName)
+      this.#applyFieldValue(fieldKey, next.value, shouldDelete, false)
     }
   }
 
@@ -261,6 +338,7 @@ export abstract class Store<
     fieldKey: K,
     nextValue: TState[K],
     deleteKey = false,
+    notify = true,
   ): void {
     const propName = String(fieldKey)
     const currentRecord = this.#state as Record<string, unknown>
@@ -280,7 +358,8 @@ export abstract class Store<
     }
 
     this.#snapshot = undefined
-    this.#notify()
+    if (notify)
+      this.#notify()
   }
 
   /** Notify all active subscribers */
