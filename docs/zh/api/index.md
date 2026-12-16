@@ -232,6 +232,7 @@ export const [useAuth, AuthProvider] = bindStore<AuthStore>('Auth')
 ```
 
 - `this.state` 为只读状态对象；`this.setState(patch)` 浅合并状态，字段值未变化时自动跳过通知
+- `super(rules)` 或 `super(initialState, rules)` 可按字段声明同步持久化（`storage: 'key'` 或 `{ store: 'local' | 'session' | customStorage, key }`，内置 `Date`、`Map`、`Set` 序列化保真，支持 `initialValue`、`ttl`、`expiresAt`、`version`、`migrate` 与跨标签页 `storage` 同步）或单向外部数据源联动（`source`，例如搭配 `fromQuery(queryClient, queryOptions)` 同步查询缓存）；`this.resetStore(keys?)` 可将状态重置回初始值并清理持久化键（临时实例销毁时可调用 `this.disposeStore()` 释放外部监听）
 - `getSnapshot()` 惰性生成并缓存纯对象快照，自动合并 `state`、公开 `getter` 的计算值与公开方法（跳过 `_` 前缀私有成员），组件通过 `useAuth()` 解构时仍享有细粒度属性追踪
 - 公开方法在构造时已自动 `bind(this)`（跳过 `_` 前缀私有方法），在路由守卫、请求层等 React 之外可以直接解构实例方法，如 `const { setToken } = authStore`；`getter` 解构时会立即求值。组件内仍通过 `useAuth()` 读取以获得响应式追踪，不要解构原始实例用于渲染
 - 与普通 External Store 一样，仍需在组件树中显式挂载 `<AuthProvider store={authStore}>` 限定作用域
@@ -343,14 +344,23 @@ interface ExternalStore<TSnapshot> {
 
 abstract class Store<TState extends object = Record<never, never>>
   implements ExternalStore<Readonly<TState>> {
-  public constructor(initialState: TState)
+  public constructor(...args: StoreConstructorArgs<TState>)
+  public constructor(rules: readonly StoreFieldRule<TState>[])
+  public constructor(initialState: TState, rules: readonly StoreFieldRule<TState>[])
   protected get state(): Readonly<TState>
   protected setState(
     patch: Partial<TState> | ((previous: Readonly<TState>) => Partial<TState>),
   ): void
+  protected resetStore(keys?: readonly (keyof TState)[]): void
+  protected disposeStore(): void
   public getSnapshot(): StoreSnapshot<this, TState>
   public subscribe(listener: () => void): () => void
 }
+
+function fromQuery<TData = unknown>(
+  client: QueryClientLike,
+  query: StoreQueryKey | QueryOptionsLike<TData>,
+): ExternalStore<TData | undefined>
 
 function bindStore<
   TStore extends ExternalStore<TSnapshot>,

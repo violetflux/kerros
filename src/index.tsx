@@ -8,12 +8,39 @@ import {
   useState,
 } from 'react'
 import { markToTrack } from './access-tracking'
+import { fromQuery } from './query'
+import type { QueryClientLike, QueryOptionsLike, StoreQueryKey } from './query'
+import type {
+  PersistStorage,
+  PersistStorageType,
+  StoreFieldStorage,
+  StorePersistFieldRule,
+} from './storage'
 import { Store } from './store'
-import type { StoreSnapshot, StoreStatePatch } from './store'
+import type {
+  StoreConstructorArgs,
+  StoreFieldRule,
+  StoreSnapshot,
+  StoreSourceFieldRule,
+  StoreStatePatch,
+} from './store'
 import { useStoreValue } from './tracking'
 
-export { Store }
-export type { StoreSnapshot, StoreStatePatch }
+export { fromQuery, Store }
+export type {
+  PersistStorage,
+  PersistStorageType,
+  QueryClientLike,
+  QueryOptionsLike,
+  StoreConstructorArgs,
+  StoreFieldRule,
+  StoreFieldStorage,
+  StorePersistFieldRule,
+  StoreQueryKey,
+  StoreSnapshot,
+  StoreSourceFieldRule,
+  StoreStatePatch,
+}
 
 declare const storeHookMarker: unique symbol
 declare const storeGetterMarker: unique symbol
