@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.6.0
+
+- Support declarative field-level rules in `Store<TState>` (`super(rules)` and `super(initialState, rules)`) for synchronous `localStorage` / `sessionStorage` / custom `PersistStorage` persistence (`Date`, `Map`, and `Set` JSON preservation, `ttl` & `expiresAt`, `version` & `migrate`, cross-tab `storage` synchronization) alongside `this.resetStore(keys?)` and `this.disposeStore()`
+- Add one-way external `source` field bindings on `Store<TState>` and export a zero-dependency `fromQuery(client, query)` helper for syncing TanStack Query cache entries into external Stores
+- Release the ESLint plugin at 0.6.0 alongside the runtime. Its rules are unchanged.
+
 ## 0.5.0
 
 - Add an optional Vite 8 plugin at `@violetflux/kerros/vite`. Register `kerros()` once alongside `react()` in `vite.config.ts` to enable client hot updates without changing Store declarations.

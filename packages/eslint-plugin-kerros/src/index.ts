@@ -7,7 +7,7 @@ export const rules = liteRules
 const plugin: TSESLint.FlatConfig.Plugin = {
   meta: {
     name: '@violetflux/eslint-plugin-kerros',
-    version: '0.5.0',
+    version: '0.6.0',
   },
   rules,
 }
