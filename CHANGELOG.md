@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.6.1
+
+- Rename `Store.resetStore(keys?)` to `Store.resetState(keys?)` to align with `this.state` and `this.setState(...)`
+- Automatically attach and detach external `storage` and `source` listeners by active subscriber ref-count (reconciling passive reads lazily when unsubscribed) and remove `Store.disposeStore()`
+- Release the ESLint plugin at 0.6.1 alongside the runtime. Its rules are unchanged.
+
 ## 0.6.0
 
 - Support declarative field-level rules in `Store<TState>` (`super(rules)` and `super(initialState, rules)`) for synchronous `localStorage` / `sessionStorage` / custom `PersistStorage` persistence (`Date`, `Map`, and `Set` JSON preservation, `ttl` & `expiresAt`, `version` & `migrate`, cross-tab `storage` synchronization) alongside `this.resetStore(keys?)` and `this.disposeStore()`
