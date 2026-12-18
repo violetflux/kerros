@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.6.2
+
+- Add selector-based imperative `Store.subscribe(selector, (next, previous) => void, { equalityFn?, immediate? })` overloads on `Store<TState>` with safe reentrant notifications, and export `shallowEqual` and `StoreSubscribeOptions`
+- Release the ESLint plugin at 0.6.2 alongside the runtime. Its rules are unchanged.
+
 ## 0.6.1
 
 - Rename `Store.resetStore(keys?)` to `Store.resetState(keys?)` to align with `this.state` and `this.setState(...)`
