@@ -234,6 +234,7 @@ export const [useAuth, AuthProvider] = bindStore<AuthStore>('Auth')
 - `this.state` 为只读状态对象；`this.setState(patch)` 浅合并状态，字段值未变化时自动跳过通知
 - `super(rules)` 或 `super(initialState, rules)` 可按字段声明同步持久化（`storage: 'key'` 或 `{ store: 'local' | 'session' | customStorage, key }`，内置 `Date`、`Map`、`Set` 序列化保真，支持 `initialValue`、`ttl`、`expiresAt`、`version`、`migrate` 与跨标签页 `storage` 同步）或单向外部数据源联动（`source`，例如搭配 `fromQuery(queryClient, queryOptions)` 同步查询缓存）；`this.resetState(keys?)` 可将状态重置回初始值并清理持久化键，外部监听按活跃订阅数自动挂载与解绑
 - `getSnapshot()` 惰性生成并缓存纯对象快照，自动合并 `state`、公开 `getter` 的计算值与公开方法（跳过 `_` 前缀私有成员），组件通过 `useAuth()` 解构时仍享有细粒度属性追踪
+- `subscribe(s => s.token, (next, previous) => ..., options?)` 支持在请求层或路由层按字段或公开 `getter` 做命令式精细订阅：默认以 `Object.is` 过滤无关更新（多字段对象可搭配导出的 `shallowEqual` 传入 `equalityFn: shallowEqual`），仅在选中值变化时携带 `(next, previous)` 触发；开启 `{ immediate: true }` 时会在订阅注册当下同步执行一次且首次 `previous` 为 `undefined`
 - 公开方法在构造时已自动 `bind(this)`（跳过 `_` 前缀私有方法），在路由守卫、请求层等 React 之外可以直接解构实例方法，如 `const { setToken } = authStore`；`getter` 解构时会立即求值。组件内仍通过 `useAuth()` 读取以获得响应式追踪，不要解构原始实例用于渲染
 - 与普通 External Store 一样，仍需在组件树中显式挂载 `<AuthProvider store={authStore}>` 限定作用域
 
@@ -354,7 +355,19 @@ abstract class Store<TState extends object = Record<never, never>>
   protected resetState(keys?: readonly (keyof TState)[]): void
   public getSnapshot(): StoreSnapshot<this, TState>
   public subscribe(listener: () => void): () => void
+  public subscribe<TSelection>(
+    selector: (snapshot: StoreSnapshot<this, TState>) => TSelection,
+    listener: (next: TSelection, previous: TSelection) => void,
+    options?: StoreSubscribeOptions<TSelection> & { immediate?: false },
+  ): () => void
+  public subscribe<TSelection>(
+    selector: (snapshot: StoreSnapshot<this, TState>) => TSelection,
+    listener: (next: TSelection, previous: TSelection | undefined) => void,
+    options: StoreSubscribeOptions<TSelection> & { immediate: true },
+  ): () => void
 }
+
+function shallowEqual(left: unknown, right: unknown): boolean
 
 function fromQuery<TData = unknown>(
   client: QueryClientLike,

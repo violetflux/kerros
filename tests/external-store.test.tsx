@@ -3,7 +3,7 @@ import { renderToString } from 'react-dom/server'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import type { ExternalStore } from '../src'
-import { bindStore, Store } from '../src'
+import { bindStore, shallowEqual, Store } from '../src'
 import { act, render } from './render'
 
 interface CounterSnapshot {
@@ -433,5 +433,136 @@ describe('Store base class', () => {
     expect(hasRoleDefs?.[0]?.fileName).toBe(entryFile)
     expect(hasRoleDefs?.[0]?.name).toBe('hasRole')
     expect(hasRoleDoc).toBe('校验指定角色权限')
+  })
+
+  it('subscribes to selected state or getters with (next, previous), equalityFn, immediate, and reentrant safety', () => {
+    interface SessionState {
+      account?: { id: string, name: string }
+      token?: string
+      unitId?: string
+    }
+
+    class SessionStore extends Store<SessionState> {
+      public constructor(initial: SessionState = {}) {
+        super(initial)
+      }
+
+      public get defaultRoute(): '/' | '/login' {
+        return this.state.token ? '/' : '/login'
+      }
+
+      public patch(next: Partial<SessionState>) {
+        this.setState(next)
+      }
+    }
+
+    const store = new SessionStore({
+      account: { id: '1', name: 'Alice' },
+      token: 'tok-1',
+      unitId: 'u-1',
+    })
+
+    // 1. Default Object.is selector skips unrelated updates and delivers typed (next, previous)
+    const tokenTransitions: Array<[string | undefined, string | undefined]> = []
+    const routeTransitions: Array<['/' | '/login', '/' | '/login']> = []
+    const unsubToken = store.subscribe(
+      s => s.token,
+      (next, previous) => {
+        tokenTransitions.push([next, previous])
+      },
+    )
+    const unsubRoute = store.subscribe(
+      s => s.defaultRoute,
+      (next, previous) => {
+        const typedPrev: '/' | '/login' = previous
+        routeTransitions.push([next, typedPrev])
+      },
+    )
+
+    // Unrelated account refresh does not wake token or route subscribers
+    store.patch({ account: { id: '1', name: 'Alice Updated' } })
+    expect(tokenTransitions).toEqual([])
+    expect(routeTransitions).toEqual([])
+
+    // Changing token while defaultRoute stays '/' wakes only the token subscriber
+    store.patch({ token: 'tok-2' })
+    expect(tokenTransitions).toEqual([['tok-2', 'tok-1']])
+    expect(routeTransitions).toEqual([])
+
+    // Clearing token updates both token and computed defaultRoute
+    store.patch({ token: undefined })
+    expect(tokenTransitions).toEqual([
+      ['tok-2', 'tok-1'],
+      [undefined, 'tok-2'],
+    ])
+    expect(routeTransitions).toEqual([['/login', '/']])
+
+    unsubToken()
+    unsubRoute()
+
+    // 2. Multi-field object selector with shallowEqual + immediate: true (previous is undefined on initial call)
+    const sliceCalls: Array<[{ route: '/' | '/login', unitId?: string }, { route: '/' | '/login', unitId?: string } | undefined]> = []
+    const unsubSlice = store.subscribe(
+      s => ({ route: s.defaultRoute, unitId: s.unitId }),
+      (next, previous) => {
+        sliceCalls.push([next, previous])
+      },
+      { equalityFn: shallowEqual, immediate: true },
+    )
+
+    expect(sliceCalls).toEqual([
+      [{ route: '/login', unitId: 'u-1' }, undefined],
+    ])
+
+    // Unrelated account update produces a fresh selector object, skipped by shallowEqual
+    store.patch({ account: { id: '1', name: 'Ignored' } })
+    expect(sliceCalls).toHaveLength(1)
+
+    store.patch({ unitId: 'u-2' })
+    expect(sliceCalls).toEqual([
+      [{ route: '/login', unitId: 'u-1' }, undefined],
+      [{ route: '/login', unitId: 'u-2' }, { route: '/login', unitId: 'u-1' }],
+    ])
+    unsubSlice()
+
+    // 3. Reentrant setState, mid-notify unsubscribe, and mid-notify new subscription isolation
+    const events: string[] = []
+    let unsubPeer: () => void = () => undefined
+    let lateCalled = 0
+
+    const unsubDriver = store.subscribe(
+      s => s.unitId,
+      (next, previous) => {
+        events.push(`driver:${previous}->${next}`)
+        unsubPeer()
+
+        // Newly added subscriber during notification must not fire for the current transition
+        const unsubLate = store.subscribe(
+          s => s.unitId,
+          () => {
+            lateCalled += 1
+          },
+        )
+
+        if (next === 'u-3')
+          store.patch({ unitId: 'u-4' })
+
+        unsubLate()
+      },
+    )
+    unsubPeer = store.subscribe(
+      s => s.unitId,
+      (next, previous) => {
+        events.push(`peer:${previous}->${next}`)
+      },
+    )
+
+    store.patch({ unitId: 'u-3' })
+    expect(events).toEqual([
+      'driver:u-2->u-3',
+      'driver:u-3->u-4',
+    ])
+    expect(lateCalled).toBe(1)
+    unsubDriver()
   })
 })

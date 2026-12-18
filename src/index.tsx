@@ -23,10 +23,11 @@ import type {
   StoreSnapshot,
   StoreSourceFieldRule,
   StoreStatePatch,
+  StoreSubscribeOptions,
 } from './store'
-import { useStoreValue } from './tracking'
+import { shallowEqual, useStoreValue } from './tracking'
 
-export { fromQuery, Store }
+export { fromQuery, shallowEqual, Store }
 export type {
   PersistStorage,
   PersistStorageType,
@@ -40,6 +41,7 @@ export type {
   StoreSnapshot,
   StoreSourceFieldRule,
   StoreStatePatch,
+  StoreSubscribeOptions,
 }
 
 declare const storeHookMarker: unique symbol

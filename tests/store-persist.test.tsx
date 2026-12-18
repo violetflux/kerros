@@ -440,5 +440,22 @@ describe('Store field-level persistence and external sources', () => {
     // Unmounting last consumer detaches external query subscription automatically without dispose()
     await view.unmount()
     expect(queryClient.listenerCount()).toBe(0)
+
+    // Passive external changes while unmounted are reconciled before sampling selector baseline
+    queryClient.setQueryData(profileOptions.queryKey, { id: 'u-3', name: 'Carol' })
+    const observedNames: Array<[string, string]> = []
+    const unsubName = store.subscribe(
+      s => s.accountName,
+      (next, previous) => {
+        observedNames.push([next, previous])
+      },
+    )
+    expect(queryClient.listenerCount()).toBe(1)
+
+    queryClient.setQueryData(profileOptions.queryKey, { id: 'u-3', name: 'Carol2' })
+    expect(observedNames).toEqual([['Carol2', 'Carol']])
+
+    unsubName()
+    expect(queryClient.listenerCount()).toBe(0)
   })
 })

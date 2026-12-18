@@ -43,6 +43,14 @@ export type StoreStatePatch<TState extends object> =
   | Partial<TState>
   | ((previous: Readonly<TState>) => Partial<TState>)
 
+/** Options controlling selector-based imperative Store subscriptions */
+export interface StoreSubscribeOptions<TSelection> {
+  /** Custom equality comparator used to skip unchanged selections (defaults to `Object.is`) */
+  equalityFn?: (previous: TSelection, next: TSelection) => boolean
+  /** Invoke `listener(current, undefined)` synchronously upon subscribing (defaults to `false`) */
+  immediate?: boolean
+}
+
 /** Constructor tuple for pure in-memory Store initialization */
 export type StoreConstructorArgs<TState extends object> = Record<never, never> extends TState
   ? [initialState?: TState]
@@ -262,7 +270,60 @@ export abstract class Store<
   }
 
   /** Subscribe to Store state transitions, lazily attaching external rule listeners while observed */
-  public subscribe(listener: () => void): () => void {
+  public subscribe(listener: () => void): () => void
+  /** Subscribe to a selected slice of the Store snapshot, firing only when the selection changes */
+  public subscribe<TSelection>(
+    selector: (snapshot: StoreSnapshot<this, TState>) => TSelection,
+    listener: (next: TSelection, previous: TSelection) => void,
+    options?: StoreSubscribeOptions<TSelection> & { immediate?: false },
+  ): () => void
+  /** Subscribe to a selected slice and invoke the listener immediately with `previous = undefined` */
+  public subscribe<TSelection>(
+    selector: (snapshot: StoreSnapshot<this, TState>) => TSelection,
+    listener: (next: TSelection, previous: TSelection | undefined) => void,
+    options: StoreSubscribeOptions<TSelection> & { immediate: true },
+  ): () => void
+  public subscribe<TSelection>(
+    selectorOrListener: (() => void) | ((snapshot: StoreSnapshot<this, TState>) => TSelection),
+    listener?: (next: TSelection, previous: TSelection | undefined) => void,
+    options?: StoreSubscribeOptions<TSelection>,
+  ): () => void {
+    if (!listener)
+      return this.#addRawListener(selectorOrListener as () => void)
+
+    const selector = selectorOrListener as (snapshot: StoreSnapshot<this, TState>) => TSelection
+    const isEqual = options?.equalityFn ?? Object.is
+    let active = true
+    let initialized = false
+    let currentSelection!: TSelection
+
+    const unsubscribe = this.#addRawListener(() => {
+      if (!active || !initialized)
+        return
+
+      const nextSelection = selector(this.getSnapshot())
+      if (isEqual(currentSelection, nextSelection))
+        return
+
+      const previousSelection = currentSelection
+      currentSelection = nextSelection
+      listener(nextSelection, previousSelection)
+    })
+
+    currentSelection = selector(this.getSnapshot())
+    initialized = true
+
+    if (options?.immediate)
+      listener(currentSelection, undefined)
+
+    return () => {
+      active = false
+      unsubscribe()
+    }
+  }
+
+  /** Register a raw transition listener and manage external subscription ref-counting */
+  #addRawListener(listener: () => void): () => void {
     if (this.#listeners.size === 0) {
       this.#syncPassiveExternal()
       this.#attachExternalSubscriptions()
@@ -362,10 +423,12 @@ export abstract class Store<
       this.#notify()
   }
 
-  /** Notify all active subscribers */
+  /** Notify active subscribers from a stable iteration snapshot */
   #notify(): void {
-    for (const listener of this.#listeners)
-      listener()
+    for (const listener of [...this.#listeners]) {
+      if (this.#listeners.has(listener))
+        listener()
+    }
   }
 
   /** Collect public subclass members once, nearest override first, skipping private and base members */
